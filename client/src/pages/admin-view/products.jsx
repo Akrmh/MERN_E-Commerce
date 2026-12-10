@@ -67,12 +67,14 @@ function AdminProducts() {
           addNewProduct({
             ...formData,
             image: uploadedImageUrl,
+            salePrice: formData.salePrice === "" ? 0 : formData.salePrice,
           })
         ).then((data) => {
           if (data?.payload?.success) {
             dispatch(fetchAllProducts());
             setOpenCreateProductsDialog(false);
             setImageFile(null);
+            setUploadedImageUrl("");
             setFormData(initialFormData);
             toast({
               title: "Product add successfully",
@@ -90,17 +92,28 @@ function AdminProducts() {
   }
 
   function isFormValid() {
-    return Object.keys(formData)
-      .filter((currentKey) => currentKey !== "averageReview")
-      .map((key) => formData[key] !== "")
-      .every((item) => item);
+    const requiredFields = [
+      "title",
+      "description",
+      "category",
+      "brand",
+      "price",
+      "totalStock",
+    ];
+    const hasRequiredFields = requiredFields.every((key) => {
+      const value = formData[key];
+      return value !== null && value !== undefined && String(value).trim() !== "";
+    });
+    const hasImage = currentEditedId !== null
+      ? Boolean(formData.image)
+      : Boolean(uploadedImageUrl);
+
+    return hasRequiredFields && hasImage && !imageLoadingState;
   }
 
   useEffect(() => {
     dispatch(fetchAllProducts());
   }, [dispatch]);
-
-  console.log(formData, "productList");
 
   return (
     <Fragment>
@@ -127,6 +140,9 @@ function AdminProducts() {
         onOpenChange={() => {
           setOpenCreateProductsDialog(false);
           setCurrentEditedId(null);
+          setImageFile(null);
+          setUploadedImageUrl("");
+          setImageLoadingState(false);
           setFormData(initialFormData);
         }}
       >

@@ -1,3 +1,7 @@
+const path = require("path");
+
+require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
+
 const express = require("express");
 const mongoose = require("mongoose");
 const cookieParser = require("cookie-parser");
@@ -13,9 +17,8 @@ const shopOrderRouter = require("./routes/shop/order-routes");
 const shopSearchRouter = require("./routes/shop/search-routes");
 const shopReviewRouter = require("./routes/shop/review-routes");
 
-require('dotenv').config();
-const MONGODB_URL = process.env.MONGODB_URL;
-const FRONTEND_URL =  process.env.FRONTEND_URL;
+const MONGODB_URL = process.env.MONGODB_URL || process.env.MONGODB_URI;
+const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:5173";
 
 const commonFeatureRouter = require("./routes/common/feature-routes");
 

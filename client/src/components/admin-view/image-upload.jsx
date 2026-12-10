@@ -1,7 +1,7 @@
 import { FileIcon, UploadCloudIcon, XIcon } from "lucide-react";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../ui/button";
 import axios from "axios";
 import { Skeleton } from "../ui/skeleton";
@@ -17,15 +17,19 @@ function ProductImageUpload({
   isCustomStyling = false,
 }) {
   const inputRef = useRef(null);
+  const [uploadError, setUploadError] = useState("");
 
-  console.log(isEditMode, "isEditMode");
+  function handleImageFile(file) {
+    setUploadedImageUrl("");
+    setUploadError("");
+    setImageLoadingState(false);
+    setImageFile(file);
+  }
 
   function handleImageFileChange(event) {
-    console.log(event.target.files, "event.target.files");
     const selectedFile = event.target.files?.[0];
-    console.log(selectedFile);
 
-    if (selectedFile) setImageFile(selectedFile);
+    if (selectedFile) handleImageFile(selectedFile);
   }
 
   function handleDragOver(event) {
@@ -35,35 +39,60 @@ function ProductImageUpload({
   function handleDrop(event) {
     event.preventDefault();
     const droppedFile = event.dataTransfer.files?.[0];
-    if (droppedFile) setImageFile(droppedFile);
+    if (droppedFile) handleImageFile(droppedFile);
   }
 
   function handleRemoveImage() {
     setImageFile(null);
+    setUploadedImageUrl("");
+    setUploadError("");
+    setImageLoadingState(false);
     if (inputRef.current) {
       inputRef.current.value = "";
     }
   }
 
-  async function uploadImageToCloudinary() {
-    setImageLoadingState(true);
+  useEffect(() => {
+    if (imageFile === null) return;
+
+    const controller = new AbortController();
     const data = new FormData();
     data.append("my_file", imageFile);
-    const response = await axios.post(
-      `${import.meta.env.VITE_BACKEND_URL}/api/admin/products/upload-image`,
-      data
-    );
-    console.log(response, "response");
 
-    if (response?.data?.success) {
-      setUploadedImageUrl(response.data.result.url);
-      setImageLoadingState(false);
+    async function uploadImageToCloudinary() {
+      setImageLoadingState(true);
+
+      try {
+        const response = await axios.post(
+          `${import.meta.env.VITE_BACKEND_URL}/api/admin/products/upload-image`,
+          data,
+          { signal: controller.signal }
+        );
+
+        if (!response?.data?.success || !response.data.result?.url) {
+          throw new Error(response?.data?.message || "Image upload failed.");
+        }
+
+        setUploadedImageUrl(response.data.result.url);
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setUploadError(
+            error.response?.data?.message ||
+              error.message ||
+              "Image upload failed. Please try again."
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setImageLoadingState(false);
+        }
+      }
     }
-  }
 
-  useEffect(() => {
-    if (imageFile !== null) uploadImageToCloudinary();
-  }, [imageFile]);
+    uploadImageToCloudinary();
+
+    return () => controller.abort();
+  }, [imageFile, setImageLoadingState, setUploadedImageUrl]);
 
   return (
     <div
@@ -115,6 +144,17 @@ function ProductImageUpload({
           </div>
         )}
       </div>
+      {uploadError ? (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {uploadError}
+        </p>
+      ) : null}
+      {!isEditMode && !uploadedImageUrl && !uploadError ? (
+        <p className="mt-2 text-sm text-muted-foreground">
+          An image is required. The Add button becomes available after upload
+          completes.
+        </p>
+      ) : null}
     </div>
   );
 }

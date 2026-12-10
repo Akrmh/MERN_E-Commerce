@@ -2,6 +2,31 @@ const { imageUploadUtil } = require("../../helpers/cloudinary");
 const Product = require("../../models/Product");
 
 const handleImageUpload = async (req, res) => {
+  const requiredCloudinarySettings = [
+    "CLOUDINARY_CLOUD_NAME",
+    "CLOUDINARY_API_KEY",
+    "CLOUDINARY_API_SECRET",
+  ];
+  const missingCloudinarySettings = requiredCloudinarySettings.filter(
+    (setting) => !process.env[setting]
+  );
+
+  if (missingCloudinarySettings.length > 0) {
+    return res.status(503).json({
+      success: false,
+      message: `Image upload is not configured. Add ${missingCloudinarySettings.join(
+        ", "
+      )} to the server environment.`,
+    });
+  }
+
+  if (!req.file) {
+    return res.status(400).json({
+      success: false,
+      message: "Choose an image file to upload.",
+    });
+  }
+
   try {
     const b64 = Buffer.from(req.file.buffer).toString("base64");
     const url = "data:" + req.file.mimetype + ";base64," + b64;
@@ -12,10 +37,10 @@ const handleImageUpload = async (req, res) => {
       result,
     });
   } catch (error) {
-    console.log(error);
-    res.json({
+    console.error("Product image upload failed:", error);
+    res.status(500).json({
       success: false,
-      message: "Error occured",
+      message: "Image upload failed. Check the server logs and Cloudinary configuration.",
     });
   }
 };
